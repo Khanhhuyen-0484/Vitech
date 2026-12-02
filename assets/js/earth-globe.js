@@ -11,8 +11,8 @@
   // Scroll progress, horizontal position, vertical position, scale and axial tilt.
   const stops = isHeroGlobeOnly
     ? [
-        [0, 0, -5.85, 2.54, .12],
-        [1, 0, -5.85, 2.54, .12]
+        [0, 0, -4.95, 2.54, .12],
+        [1, 0, -4.95, 2.54, .12]
       ]
     : isSubpage
     ? [
@@ -22,14 +22,14 @@
         [1, 0, .15, 1.20, .28]
       ]
     : [
-        [0, 0, -5.98, 2.60, .12],
+        [0, 0, -4.95, 2.54, .12],
         [.18, -2.7, -.25, 1.24, .16],
         [.36, -2.2, .55, 1.08, .23],
         [.64, 2.9, .45, 1.28, .58],
         [.82, 1.55, .33, 1.12, .49],
         [1, 0, .15, 1.26, .37]
       ];
-  const camera = 8;
+  const camera = 22;
   const tau = Math.PI * 2;
   const surface = createSurface(document.getElementById('earth-surface'));
   const hubs = [
@@ -217,7 +217,7 @@
         texCoord = uv;
         surface = center + normal * radius;
         float w = -surface.z;
-        gl_Position = vec4(surface.xy / view, 1.01 * w - .201, w);
+        gl_Position = vec4(surface.xy / view, 1.105263 * w - 4.210526, w);
       }
     `;
     const fragment = `
@@ -402,12 +402,17 @@
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    focal = height / (2 * Math.tan(Math.PI / 9));
+    focal = (height / (2 * Math.tan(Math.PI / 9))) * 3.0;
     const ratio = Math.min(devicePixelRatio || 1, 1.5);
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     ctx?.setTransform(ratio, 0, 0, ratio, 0, 0);
     surface?.resize(canvas.width, canvas.height);
+    if (!isSubpage && width && scrollY < 20) {
+      const heroFit = Math.max(.34, Math.min(1, width / 1150));
+      y = stops[0][2] * (.30 + .70 * heroFit);
+      scale = stops[0][3] * heroFit;
+    }
     updateScrollRange();
     queue();
   }
@@ -427,9 +432,13 @@
     const t = (progress - a[0]) / (b[0] - a[0]);
     const blend = t * t * (3 - 2 * t);
     const ease = reducedMotion ? 1 : Math.min(1, dt * 3.2);
+    const heroWeight = isSubpage ? 0 : (isHeroGlobeOnly ? 1 : 1 - Math.min(1, progress / .18));
+    const heroFit = Math.max(.34, Math.min(1, width / 1150));
+    const yFit = mix(1, .30 + .70 * heroFit, heroWeight);
+    const scaleFit = mix(1, heroFit, heroWeight);
     x = mix(x, mix(a[1], b[1], blend) * Math.max(.5, Math.min(1, width / 1200)), ease);
-    y = mix(y, mix(a[2], b[2], blend), ease);
-    scale = mix(scale, mix(a[3], b[3], blend), ease);
+    y = mix(y, mix(a[2], b[2], blend) * yFit, ease);
+    scale = mix(scale, mix(a[3], b[3], blend) * scaleFit, ease);
     tilt = mix(tilt, mix(a[4], b[4], blend), ease);
     if (!reducedMotion) spin = (spin + dt * (isSubpage ? .05 : .042)) % tau;
 
@@ -747,6 +756,7 @@
   addEventListener('resize', resize);
   if ('ResizeObserver' in window) {
     new ResizeObserver(updateScrollRange).observe(document.documentElement);
+    if (stageEl) new ResizeObserver(resize).observe(stageEl);
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
