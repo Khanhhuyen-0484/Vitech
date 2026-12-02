@@ -98,10 +98,21 @@
     }, {threshold:0.12, rootMargin:'0px 0px -5% 0px'});
     requestAnimationFrame(() => requestAnimationFrame(() => {
       reveal.forEach(element => {
-        if (element.closest('.hero') && scrollY < innerHeight * 0.25) element.classList.add('in');
+        if ((element.closest('.hero') || element.closest('.product-eco-hero')) && scrollY < innerHeight * 0.25) element.classList.add('in');
         else observer.observe(element);
       });
     }));
+  }
+  if (!reducedMotion) {
+    window.addEventListener('pageshow', event => {
+      if (!event.persisted) return;
+      const animatedHeroItems = document.querySelectorAll('.subpage-hero .breadcrumb, .subpage-hero .subpage-eyebrow, .subpage-hero h1, .subpage-hero .hero-sub, .subpage-hero .hero-highlights, .subpage-hero .hero-actions');
+      animatedHeroItems.forEach(item => {
+        item.style.animation = 'none';
+        void item.offsetWidth;
+        item.style.animation = '';
+      });
+    });
   }
 
   const animatedSections = document.querySelectorAll('#gioi-thieu, #dich-vu, #cong-nghe');
@@ -161,8 +172,8 @@
     spotlightFrame = requestAnimationFrame(() => {
       spotlightFrame = null;
       const showGlow = !pointerCard && !productDetails.some(dialog => dialog.open);
-      cursorGlow.classList.toggle('is-active', showGlow);
-      if (showGlow) {
+      cursorGlow?.classList.toggle('is-active', showGlow);
+      if (showGlow && cursorGlow) {
         cursorGlow.style.setProperty('--pointer-x', `${pointerX}px`);
         cursorGlow.style.setProperty('--pointer-y', `${pointerY}px`);
       }
@@ -174,7 +185,7 @@
   }, {passive:true});
 
   function hideCursorGlow() {
-    cursorGlow.classList.remove('is-active');
+    cursorGlow?.classList.remove('is-active');
     if (spotlightFrame !== null) {
       cancelAnimationFrame(spotlightFrame);
       spotlightFrame = null;
@@ -242,55 +253,119 @@
     pipelineDesktop.addEventListener('change', drawTechnologyPipeline);
   }
 
-  const productStage = document.getElementById('he-sinh-thai-san-pham');
-  if (productStage) {
-    const selectorTabs = [...productStage.querySelectorAll('.product-selector-card')];
-    const stagePanels = [...productStage.querySelectorAll('.product-stage-panel')];
-    const stageEl = productStage.querySelector('.product-detail-stage');
-    const stageCounter = productStage.querySelector('.stage-counter');
-    const nextBtn = productStage.querySelector('.stage-next-btn');
-    const nextLabel = nextBtn?.querySelector('.stage-next-name');
-    let activeIndex = Math.max(0, selectorTabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true'));
+  const productShowcase = document.getElementById('product-showcase');
+  if (productShowcase) {
+    const ecoHero = document.getElementById('he-sinh-thai-san-pham');
+    const ecoStage = document.getElementById('product-eco-stage');
+    const ecoNodes = [...document.querySelectorAll('.eco-node[data-product-index]')];
+    const switcherDock = document.getElementById('product-switcher');
+    const switcherScroller = productShowcase.querySelector('.product-switcher-scroller');
+    const switcherTabs = [...productShowcase.querySelectorAll('.switcher-tab[role="tab"]')];
+    const stagePanels = [...productShowcase.querySelectorAll('.product-stage-panel[role="tabpanel"]')];
+    let activeProductIndex = Math.max(0, switcherTabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true'));
 
-    function selectProduct(index, { focusTab = false, scrollStage = false, updateHash = false } = {}) {
-      const targetIndex = ((index % selectorTabs.length) + selectorTabs.length) % selectorTabs.length;
-      activeIndex = targetIndex;
-      selectorTabs.forEach((tab, i) => {
-        const selected = i === targetIndex;
-        tab.classList.toggle('is-active', selected);
-        tab.setAttribute('aria-selected', selected ? 'true' : 'false');
-        tab.setAttribute('tabindex', selected ? '0' : '-1');
-      });
-      stagePanels.forEach((panel, i) => {
-        if (i === targetIndex) {
-          panel.removeAttribute('hidden');
-        } else {
-          panel.setAttribute('hidden', 'until-found');
-        }
-      });
-      if (stageCounter) {
-        stageCounter.textContent = `Sản phẩm 0${targetIndex + 1} / 0${selectorTabs.length}`;
-      }
-      if (nextLabel) {
-        const nextTab = selectorTabs[(targetIndex + 1) % selectorTabs.length];
-        nextLabel.textContent = nextTab?.dataset.productName || '';
-      }
-      if (focusTab) selectorTabs[targetIndex]?.focus({ preventScroll: true });
-      if (updateHash) {
-        const slug = selectorTabs[targetIndex]?.dataset.product;
-        if (slug && location.hash !== `#${slug}`) history.replaceState(null, '', `#${slug}`);
-      }
-      if (scrollStage && stageEl) {
-        stageEl.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    if (ecoHero && 'IntersectionObserver' in window) {
+      new IntersectionObserver(entries => {
+        for (const entry of entries) ecoHero.classList.toggle('is-offscreen', !entry.isIntersecting);
+      }, { rootMargin: '140px' }).observe(ecoHero);
+    }
+
+    if (ecoStage && !reducedMotion && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      let ecoRaf = 0;
+      let targetX = 0;
+      let targetY = 0;
+      const applyEcoParallax = () => {
+        ecoRaf = 0;
+        ecoStage.style.setProperty('--eco-px', targetX.toFixed(3));
+        ecoStage.style.setProperty('--eco-py', targetY.toFixed(3));
+      };
+      ecoStage.addEventListener('pointermove', event => {
+        const rect = ecoStage.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        targetX = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2));
+        targetY = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2));
+        if (!ecoRaf) ecoRaf = requestAnimationFrame(applyEcoParallax);
+      }, { passive: true });
+      ecoStage.addEventListener('pointerleave', () => {
+        targetX = 0;
+        targetY = 0;
+        if (!ecoRaf) ecoRaf = requestAnimationFrame(applyEcoParallax);
+      }, { passive: true });
+    }
+
+    function keepTabVisible(tab) {
+      if (!tab || !switcherScroller || switcherScroller.scrollWidth <= switcherScroller.clientWidth) return;
+      const tabRect = tab.getBoundingClientRect();
+      const scrollerRect = switcherScroller.getBoundingClientRect();
+      if (tabRect.left < scrollerRect.left + 12 || tabRect.right > scrollerRect.right - 12) {
+        const targetLeft = tab.offsetLeft - (switcherScroller.clientWidth - tab.offsetWidth) * 0.5;
+        switcherScroller.scrollTo({ left: Math.max(0, targetLeft), behavior: reducedMotion ? 'auto' : 'smooth' });
       }
     }
 
-    selectorTabs.forEach((tab, index) => {
+    function selectProduct(index, { focusTab = false, scrollTarget = false, updateHash = false, animate = true } = {}) {
+      if (!switcherTabs.length) return;
+      const targetIndex = ((index % switcherTabs.length) + switcherTabs.length) % switcherTabs.length;
+      const changed = targetIndex !== activeProductIndex;
+      activeProductIndex = targetIndex;
+
+      switcherTabs.forEach((tab, i) => {
+        const selected = i === targetIndex;
+        tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+        tab.setAttribute('tabindex', selected ? '0' : '-1');
+      });
+
+      ecoNodes.forEach(node => {
+        const nodeIndex = Number(node.dataset.productIndex);
+        node.classList.toggle('is-selected', nodeIndex === targetIndex);
+      });
+
+      stagePanels.forEach((panel, i) => {
+        if (i === targetIndex) {
+          panel.removeAttribute('hidden');
+          if (animate && changed && !reducedMotion) {
+            panel.classList.remove('is-entering');
+            void panel.offsetWidth;
+            panel.classList.add('is-entering');
+          }
+        } else {
+          panel.classList.remove('is-entering');
+          panel.setAttribute('hidden', 'until-found');
+        }
+      });
+
+      keepTabVisible(switcherTabs[targetIndex]);
+      if (focusTab) switcherTabs[targetIndex]?.focus({ preventScroll: true });
+
+      if (updateHash) {
+        const slug = switcherTabs[targetIndex]?.dataset.product;
+        if (slug && location.hash !== `#${slug}`) history.replaceState(null, '', `#${slug}`);
+      }
+
+      if (scrollTarget && switcherDock) {
+        switcherDock.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+      }
+    }
+
+    const ecoExploreBtn = document.querySelector('.eco-explore-btn');
+    ecoExploreBtn?.addEventListener('click', event => {
+      event.preventDefault();
+      selectProduct(activeProductIndex, { scrollTarget: true, animate: false });
+    });
+
+    ecoNodes.forEach(node => {
+      node.addEventListener('click', () => {
+        const idx = Number(node.dataset.productIndex);
+        if (!Number.isNaN(idx)) selectProduct(idx, { scrollTarget: true, updateHash: true });
+      });
+    });
+
+    switcherTabs.forEach((tab, index) => {
       tab.addEventListener('click', () => {
-        selectProduct(index, { scrollStage: window.innerWidth < 960, updateHash: true });
+        selectProduct(index, { updateHash: true });
       });
       tab.addEventListener('keydown', event => {
-        const last = selectorTabs.length - 1;
+        const last = switcherTabs.length - 1;
         let next = null;
         if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = index === last ? 0 : index + 1;
         else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = index === 0 ? last : index - 1;
@@ -303,33 +378,33 @@
     });
 
     stagePanels.forEach((panel, index) => {
-      panel.addEventListener('beforematch', () => selectProduct(index));
+      panel.addEventListener('beforematch', () => selectProduct(index, { animate: false }));
     });
 
-    nextBtn?.addEventListener('click', () => {
-      selectProduct(activeIndex + 1, { scrollStage: window.innerWidth < 960, updateHash: true });
-    });
+    const resolveHashIndex = hash => {
+      const normalized = hash === 'kho-website' ? 'vitech-theme' : hash;
+      return switcherTabs.findIndex(tab => tab.dataset.product === normalized);
+    };
 
     const syncFromHash = (scroll = false) => {
       const hash = location.hash.slice(1);
       if (!hash) return false;
-      const idx = selectorTabs.findIndex(tab => tab.dataset.product === hash);
+      const idx = resolveHashIndex(hash);
       if (idx === -1) return false;
-      selectProduct(idx, { scrollStage: scroll });
+      selectProduct(idx, { scrollTarget: scroll, animate: false });
       return true;
     };
 
-    if (!syncFromHash(true)) selectProduct(activeIndex);
+    syncFromHash(true);
     window.addEventListener('hashchange', () => syncFromHash(true));
     document.addEventListener('click', event => {
       const link = event.target.closest('a[href^="#"]');
       if (!link || !samePagePath(link)) return;
-      const hash = link.hash.slice(1);
-      const idx = selectorTabs.findIndex(tab => tab.dataset.product === hash);
+      const idx = resolveHashIndex(link.hash.slice(1));
       if (idx === -1) return;
       event.preventDefault();
       if (location.hash !== link.hash) history.pushState(null, '', link.hash);
-      selectProduct(idx, { scrollStage: true });
+      selectProduct(idx, { scrollTarget: true });
     });
   }
 

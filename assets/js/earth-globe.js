@@ -22,7 +22,7 @@
         [1, 0, .15, 1.20, .28]
       ]
     : [
-        [0, 0, -5.78, 2.58, .12],
+        [0, 0, -5.98, 2.60, .12],
         [.18, -2.7, -.25, 1.24, .16],
         [.36, -2.2, .55, 1.08, .23],
         [.64, 2.9, .45, 1.28, .58],
@@ -228,6 +228,7 @@
       #endif
       uniform sampler2D map;
       uniform float time;
+      uniform float heroBreath;
       varying vec2 texCoord;
       varying vec3 localPos;
       varying vec3 normal;
@@ -254,8 +255,8 @@
         float gridLine = max(latLine, lonLine);
         float gridPin = 1.0 - smoothstep(0.03, 0.085, length(vec2(lonScaled, latCell)));
 
-        // Crisp high-density dot-matrix on continents with interleaved bright nodes
-        float rows = 270.0;
+        // Cool sapphire/cyan dot-matrix with gentle center breathing room on hero
+        float rows = mix(270.0, 200.0, heroBreath);
         float rowIdx = floor(lat * (rows / 3.14159265) + 0.5);
         float cellLat = rowIdx * (3.14159265 / rows);
         float cosLat = max(0.08, cos(cellLat));
@@ -267,34 +268,38 @@
         float dLon = dLonRaw * (cols / 6.28318530);
         float dist = length(vec2(dLon, dLat));
 
+        float ndotv = clamp(dot(n, viewDir), 0.0, 1.0);
+        float centerAtten = mix(1.0, 1.0 - 0.42 * smoothstep(0.50, 0.96, ndotv), heroBreath);
+        float centerDrop = mix(0.0, 0.28 * smoothstep(0.55, 0.95, ndotv), heroBreath);
+
         float hash = fract(sin(rowIdx * 127.1 + colIdx * 311.7) * 43758.5453);
+        float keepDot = step(centerDrop, hash);
         float checker = mod(abs(rowIdx + colIdx), 2.0);
         float isBright = step(0.76, hash) * max(checker, step(0.92, hash));
         float isBeacon = step(0.955, hash);
         float dotRadius = mix(0.145, 0.21, isBright);
-        float dotMask = 1.0 - smoothstep(dotRadius - 0.06, dotRadius + 0.05, dist);
-        float beaconGlow = (1.0 - smoothstep(0.0, 0.42, dist)) * isBeacon * isLand;
+        float dotMask = (1.0 - smoothstep(dotRadius - 0.06, dotRadius + 0.05, dist)) * keepDot;
+        float beaconGlow = (1.0 - smoothstep(0.0, 0.42, dist)) * isBeacon * isLand * keepDot;
 
-        float ndotv = clamp(dot(n, viewDir), 0.0, 1.0);
         float topLit = smoothstep(-0.45, 0.85, n.y);
         float sun = max(dot(n, normalize(vec3(0.0, 0.62, 0.78))), 0.0);
-        vec3 oceanBase = mix(vec3(0.007, 0.018, 0.054), vec3(0.022, 0.098, 0.26), 0.22 + 0.50 * sun + 0.18 * topLit);
+        vec3 oceanBase = mix(vec3(0.007, 0.018, 0.054), vec3(0.022, 0.098, 0.26), (0.22 + 0.50 * sun + 0.18 * topLit) * centerAtten);
 
         float shimmer = 0.72 + 0.28 * sin(time * 2.2 + hash * 6.28318);
         vec3 landDotColor = mix(vec3(0.20, 0.68, 0.98), vec3(0.86, 0.97, 1.0), isBright * 0.85);
-        float landDotAlpha = dotMask * (0.64 + 0.36 * sun + 0.28 * isBright) * mix(1.0, shimmer, isBeacon);
-        float oceanDotAlpha = dotMask * step(0.82, hash) * (0.16 + 0.14 * sun) * mix(0.85, shimmer, isBeacon);
+        float landDotAlpha = dotMask * (0.64 + 0.36 * sun + 0.28 * isBright) * mix(1.0, shimmer, isBeacon) * centerAtten;
+        float oceanDotAlpha = dotMask * step(0.82, hash) * (0.16 + 0.14 * sun) * mix(0.85, shimmer, isBeacon) * centerAtten;
 
         // Faint coastline contour glow
         float coast = isLand * (1.0 - isLand) * 4.0;
 
         vec3 color = oceanBase;
-        color += vec3(0.12, 0.56, 0.95) * (gridLine * (0.15 + 0.11 * isLand) * (0.45 + 0.55 * topLit));
-        color += vec3(0.55, 0.90, 1.0) * (gridPin * (0.28 + 0.22 * sun));
+        color += vec3(0.12, 0.56, 0.95) * (gridLine * (0.15 + 0.11 * isLand) * (0.45 + 0.55 * topLit) * centerAtten);
+        color += vec3(0.55, 0.90, 1.0) * (gridPin * (0.28 + 0.22 * sun) * centerAtten);
         color += vec3(0.18, 0.62, 0.96) * ((1.0 - isLand) * oceanDotAlpha);
-        color += vec3(0.10, 0.56, 0.94) * (coast * 0.22 * (0.4 + 0.6 * sun));
+        color += vec3(0.10, 0.56, 0.94) * (coast * 0.22 * (0.4 + 0.6 * sun) * centerAtten);
         color += landDotColor * (isLand * landDotAlpha);
-        color += vec3(0.55, 0.92, 1.0) * (beaconGlow * 0.55 * shimmer);
+        color += vec3(0.55, 0.92, 1.0) * (beaconGlow * 0.55 * shimmer * centerAtten);
 
         float rim = pow(1.0 - ndotv, 3.2);
         float sharpRim = pow(1.0 - ndotv, 9.5);
@@ -334,7 +339,7 @@
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
 
-    const uniforms = Object.fromEntries(['view', 'center', 'radius', 'angle', 'tilt', 'pitch', 'time'].map(name =>
+    const uniforms = Object.fromEntries(['view', 'center', 'radius', 'angle', 'tilt', 'pitch', 'time', 'heroBreath'].map(name =>
       [name, gl.getUniformLocation(program, name)]));
     const texture = new Image();
     let ready = false;
@@ -371,6 +376,7 @@
         gl.uniform1f(uniforms.tilt, tilt);
         gl.uniform1f(uniforms.pitch, pitch);
         gl.uniform1f(uniforms.time, timeSeconds);
+        gl.uniform1f(uniforms.heroBreath, isSubpage ? 0.0 : 1.0);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.drawElements(gl.TRIANGLES, indices.length / asset.indexBytes, indexType, 0);
         layer.hidden = false;
@@ -425,7 +431,7 @@
     y = mix(y, mix(a[2], b[2], blend), ease);
     scale = mix(scale, mix(a[3], b[3], blend), ease);
     tilt = mix(tilt, mix(a[4], b[4], blend), ease);
-    if (!reducedMotion) spin = (spin + dt * .05) % tau;
+    if (!reducedMotion) spin = (spin + dt * (isSubpage ? .05 : .042)) % tau;
 
     const entry = (reducedMotion || isSubpage || isHeroGlobeOnly) ? 0 : -6.5 * Math.max(0, 1 - (now - start) / 1900) ** 3;
     const viewY = y + entry;
@@ -506,7 +512,8 @@
       const node = ambientNodes[i];
       const sprite = node.warm ? orangeGlowSprite : (node.sparkle ? starburstSprite : cyanGlowSprite);
       const size = node.sparkle ? node.size * 1.35 : node.size;
-      drawGlowSprite(sprite, ambientX[i], ambientY[i], size, ambientAlpha[i]);
+      const inHeroCenter = !isSubpage && Math.abs(ambientX[i] - width * .5) < 340 && ambientY[i] < height * .62;
+      drawGlowSprite(sprite, ambientX[i], ambientY[i], size, ambientAlpha[i] * (inHeroCenter ? .34 : 1));
     }
     ctx.restore();
   }
@@ -600,9 +607,9 @@
       }
       if (visibleSegments) {
         const depthAlpha = totalDepthAlpha / visibleSegments;
-        const baseWidth = 2.0 + (edgeIndex % 3) * .35;
+        const baseWidth = 1.65 + (edgeIndex % 3) * .3;
         ctx.globalAlpha = .16 * depthAlpha;
-        ctx.lineWidth = baseWidth * 2.3;
+        ctx.lineWidth = baseWidth * 2.2;
         ctx.strokeStyle = '#0ea5e9';
         ctx.stroke();
         ctx.globalAlpha = .42 * depthAlpha;
@@ -610,7 +617,7 @@
         ctx.strokeStyle = 'rgba(56,189,248,.52)';
         ctx.stroke();
         ctx.globalAlpha = .82 * depthAlpha;
-        ctx.lineWidth = .95;
+        ctx.lineWidth = .9;
         ctx.strokeStyle = 'rgba(186,230,253,.88)';
         ctx.stroke();
       }
@@ -641,7 +648,7 @@
           }
         }
         ctx.globalAlpha = .26 * headAlpha;
-        ctx.lineWidth = 5;
+        ctx.lineWidth = 4.6;
         ctx.strokeStyle = '#38bdf8';
         ctx.stroke();
 
@@ -659,7 +666,7 @@
             }
           }
           ctx.globalAlpha = .48 * headAlpha;
-          ctx.lineWidth = 1.9;
+          ctx.lineWidth = 1.75;
           ctx.strokeStyle = '#38bdf8';
           ctx.stroke();
         }
@@ -677,11 +684,11 @@
           }
         }
         ctx.globalAlpha = .95 * headAlpha;
-        ctx.lineWidth = 2.1;
+        ctx.lineWidth = 2.0;
         ctx.strokeStyle = '#e0f2fe';
         ctx.stroke();
 
-        drawGlowSprite(pulseHeadSprite, arcPoints[headOffset], arcPoints[headOffset + 1], 3.8, headAlpha);
+        drawGlowSprite(pulseHeadSprite, arcPoints[headOffset], arcPoints[headOffset + 1], 3.6, headAlpha);
       }
     }
 
