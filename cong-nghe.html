@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#050811">
+<meta name="description" content="Năng lực công nghệ của Vitech Digital: Generative AI (RAG), Digital Platform, Mobile App, Big Data và Data Analytics thời gian thực.">
+<title>Công nghệ | Vitech Digital</title>
+<link rel="stylesheet" href="assets/css/styles.css">
+<script src="assets/js/earth-surface.js" defer></script>
+<script src="assets/js/earth-globe.js" defer></script>
+<script src="assets/js/main.js" defer></script>
+<noscript><link rel="stylesheet" href="assets/css/no-script.css"></noscript>
+</head>
+<body class="subpage">
+<div class="earth-stage" aria-hidden="true">
+  <img class="earth-image" src="assets/img/earth-original.webp" width="1484" height="1484" alt="" decoding="async">
+  <canvas id="earth-surface" hidden></canvas>
+  <canvas id="globe-arcs"></canvas>
+</div>
+<div class="space-matrix" aria-hidden="true"></div>
+<div class="subpage-bg" aria-hidden="true">
+  <div class="subpage-ambient subpage-ambient-1"></div>
+  <div class="subpage-ambient subpage-ambient-2"></div>
+  <div class="subpage-floor-wrap"><div class="subpage-floor"></div></div>
+  <svg class="subpage-constellation" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <radialGradient id="nodeGlowOrange"><stop offset="0%" stop-color="#ff9b54" stop-opacity=".95"/><stop offset="45%" stop-color="#f97316" stop-opacity=".4"/><stop offset="100%" stop-color="#f97316" stop-opacity="0"/></radialGradient>
+      <radialGradient id="nodeGlowCyan"><stop offset="0%" stop-color="#38bdf8" stop-opacity=".9"/><stop offset="45%" stop-color="#38bdf8" stop-opacity=".35"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/></radialGradient>
+      <linearGradient id="traceGlowGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f97316" stop-opacity="0"/><stop offset="45%" stop-color="#ff9b54"/><stop offset="85%" stop-color="#ffffff"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient>
+      <linearGradient id="traceCyanGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8" stop-opacity="0"/><stop offset="50%" stop-color="#38bdf8"/><stop offset="90%" stop-color="#ffffff"/><stop offset="100%" stop-color="#ff9b54"/></linearGradient>
+    </defs>
+    <path class="constellation-arc" d="M-20 120Q220 340 270 840"/>
+    <path class="constellation-arc" d="M290 96Q184 402 32 740"/>
+    <path class="constellation-arc" d="M1460 120Q1220 340 1170 840"/>
+    <path class="constellation-arc" d="M1150 96Q1256 402 1408 740"/>
+    <path class="constellation-link" d="M88.1 247.5L234.1 251L172.5 410L105.1 573Z"/>
+    <path class="constellation-link constellation-link--muted" d="M105.1 573L238.8 633.6L172.5 410"/>
+    <path class="constellation-link" d="M1351.9 247.5L1205.9 251L1267.5 410L1334.9 573Z"/>
+    <path class="constellation-link constellation-link--muted" d="M1334.9 573L1201.2 633.6L1267.5 410"/>
+    <path class="constellation-trace" pathLength="100" stroke="url(#traceGlowGrad)" d="M-20 120Q220 340 270 840"/>
+    <path class="constellation-trace constellation-trace--right" pathLength="100" stroke="url(#traceGlowGrad)" d="M1460 120Q1220 340 1170 840"/>
+    <path class="constellation-trace constellation-trace--cyan" pathLength="100" stroke="url(#traceCyanGrad)" d="M88.1 247.5L234.1 251L172.5 410L105.1 573Z"/>
+    <path class="constellation-trace constellation-trace--cyan constellation-trace--right" pathLength="100" stroke="url(#traceCyanGrad)" d="M1351.9 247.5L1205.9 251L1267.5 410L1334.9 573Z"/>
+    <g class="constellation-node"><circle cx="88.1" cy="247.5" r="9" fill="url(#nodeGlowOrange)"/><circle cx="88.1" cy="247.5" r="2" fill="#fff"/></g>
+    <g class="constellation-node node-d1"><circle cx="172.5" cy="410" r="14" fill="url(#nodeGlowOrange)"/><circle cx="172.5" cy="410" r="6" fill="none" stroke="#38bdf8" stroke-opacity=".65" stroke-width=".9"/><circle cx="172.5" cy="410" r="3.5" fill="#fff"/></g>
+    <g class="constellation-node node-d2"><circle cx="238.8" cy="633.6" r="10" fill="url(#nodeGlowCyan)"/><circle cx="238.8" cy="633.6" r="2.5" fill="#fff"/></g>
+    <g class="constellation-node node-d3"><circle cx="234.1" cy="251" r="10" fill="url(#nodeGlowCyan)"/><circle cx="234.1" cy="251" r="2.5" fill="#fff"/></g>
+    <g class="constellation-node node-d4"><circle cx="105.1" cy="573" r="11" fill="url(#nodeGlowOrange)"/><circle cx="105.1" cy="573" r="3" fill="#fff"/></g>
+    <g class="constellation-node node-d2"><circle cx="1351.9" cy="247.5" r="9" fill="url(#nodeGlowOrange)"/><circle cx="1351.9" cy="247.5" r="2" fill="#fff"/></g>
+    <g class="constellation-node node-d4"><circle cx="1267.5" cy="410" r="14" fill="url(#nodeGlowOrange)"/><circle cx="1267.5" cy="410" r="6" fill="none" stroke="#38bdf8" stroke-opacity=".65" stroke-width=".9"/><circle cx="1267.5" cy="410" r="3.5" fill="#fff"/></g>
+    <g class="constellation-node node-d1"><circle cx="1201.2" cy="633.6" r="10" fill="url(#nodeGlowCyan)"/><circle cx="1201.2" cy="633.6" r="2.5" fill="#fff"/></g>
+    <g class="constellation-node node-d3"><circle cx="1205.9" cy="251" r="10" fill="url(#nodeGlowCyan)"/><circle cx="1205.9" cy="251" r="2.5" fill="#fff"/></g>
+    <g class="constellation-node"><circle cx="1334.9" cy="573" r="11" fill="url(#nodeGlowOrange)"/><circle cx="1334.9" cy="573" r="3" fill="#fff"/></g>
+  </svg>
+</div>
+<div class="cursor-glow" aria-hidden="true"></div>
+<div class="page" id="top">
+  <header class="site-header">
+    <div class="nav">
+      <a class="brand" href="index.html" aria-label="Vitech Digital — Trang chủ"></a>
+      <nav class="site-nav" aria-label="Điều hướng chính">
+        <button class="btn btn-ghost menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <span>Menu</span>
+        </button>
+        <ul id="site-menu" class="site-menu nav-links" popover="auto">
+          <li><a href="index.html">Trang chủ</a></li>
+          <li><a href="dich-vu.html">Dịch vụ</a></li>
+          <li><a href="san-pham.html">Sản phẩm</a></li>
+          <li><a href="cong-nghe.html" aria-current="page">Công nghệ</a></li>
+          <li><a href="ve-chung-toi.html">Về chúng tôi</a></li>
+          <li class="menu-contact"><a href="lien-he.html">Liên hệ</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-ghost" href="lien-he.html">Liên hệ</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="subpage-hero">
+      <div class="subpage-hero-inner">
+        <h1>Kiến trúc nền tảng cho <em>dữ liệu, phần mềm và AI.</em></h1>
+        <p class="hero-sub">Chuỗi công nghệ liên kết khép kín từ thu thập dữ liệu, nền tảng web/di động đến mô hình trí tuệ nhân tạo tạo sinh và phân tích thời gian thực.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="lien-he.html">Tư vấn kiến trúc hệ thống <img src="assets/img/arrow-right.svg" alt="" width="24" height="24" class="site-icon"></a>
+          <a class="btn btn-outline" href="san-pham.html">Xem sản phẩm ứng dụng</a>
+        </div>
+      </div>
+    </div>
+
+    <section class="section technology" id="cong-nghe" aria-labelledby="technology-title">
+      <div class="section-head">
+        <h2 id="technology-title" data-reveal>Chuỗi năng lực công nghệ cốt lõi</h2>
+        <p data-reveal class="reveal-delay-70ms">Năm khối công nghệ đứng sau mọi giải pháp và sản phẩm của Vitech Digital.</p>
+      </div>
+      <div class="tech-pipeline">
+        <div class="tech-cards">
+          <article class="tech-card" data-spotlight data-reveal>
+            <span class="tech-card-icon"><img src="assets/img/ai.svg" alt="" width="24" height="24" class="site-icon"></span>
+            <span class="tech-card-index" aria-hidden="true">01</span>
+            <h3>Generative AI</h3>
+            <p>Ứng dụng mô hình AI thế hệ mới, xây dựng chatbot thông minh, hỏi đáp tri thức (RAG) và tự động hóa quy trình.</p>
+          </article>
+          <article class="reveal-delay-80ms tech-card" data-spotlight data-reveal>
+            <span class="tech-card-icon"><img src="assets/img/browser.svg" alt="" width="24" height="24" class="site-icon"></span>
+            <span class="tech-card-index" aria-hidden="true">02</span>
+            <h3>Digital Platform</h3>
+            <p>Kiến tạo website, cổng thông tin và nền tảng số hiệu năng cao, bảo mật tối ưu và dễ dàng mở rộng quy mô.</p>
+          </article>
+          <article class="reveal-delay-160ms tech-card" data-spotlight data-reveal>
+            <span class="tech-card-icon"><img src="assets/img/mobile.svg" alt="" width="24" height="24" class="site-icon"></span>
+            <span class="tech-card-index" aria-hidden="true">03</span>
+            <h3>Mobile App</h3>
+            <p>Phát triển ứng dụng di động đa nền tảng iOS &amp; Android mượt mà, bảo mật và tích hợp liền mạch hệ thống sẵn có.</p>
+          </article>
+          <article class="reveal-delay-240ms tech-card" data-spotlight data-reveal>
+            <span class="tech-card-icon"><img src="assets/img/database.svg" alt="" width="24" height="24" class="site-icon"></span>
+            <span class="tech-card-index" aria-hidden="true">04</span>
+            <h3>Big Data</h3>
+            <p>Xây dựng hạ tầng thu thập, lưu trữ và xử lý dữ liệu lớn tốc độ cao, sẵn sàng cho các bài toán phân tích &amp; AI.</p>
+          </article>
+          <article class="reveal-delay-320ms tech-card" data-spotlight data-reveal>
+            <span class="tech-card-icon"><img src="assets/img/analytics.svg" alt="" width="24" height="24" class="site-icon"></span>
+            <span class="tech-card-index" aria-hidden="true">05</span>
+            <h3>Data Analytics</h3>
+            <p>Chuyển hóa dữ liệu thành báo cáo trực quan theo thời gian thực, hỗ trợ ban lãnh đạo ra quyết định chính xác.</p>
+          </article>
+        </div>
+        <div class="reveal-delay-160ms tech-pipeline-map" aria-hidden="true" data-reveal>
+          <svg class="tech-pipeline-svg" fill="none" focusable="false">
+            <defs>
+              <path id="tech-trace" pathLength="100"/>
+              <linearGradient id="tech-trace-color">
+                <stop stop-color="#f97316"/>
+                <stop offset=".48" stop-color="#fdba74"/>
+                <stop offset="1" stop-color="#f97316"/>
+              </linearGradient>
+            </defs>
+            <path class="tech-trace-dots"/>
+            <use href="#tech-trace" class="tech-trace-base"/>
+            <g class="tech-trace-flow">
+              <use href="#tech-trace" class="tech-trace-halo"/>
+              <use href="#tech-trace"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="arch-title">
+      <div class="section-head">
+        <h2 id="arch-title" data-reveal>Tiêu chuẩn thiết kế hệ thống</h2>
+        <p data-reveal class="reveal-delay-80ms">Mỗi sản phẩm và dự án tùy chỉnh đều tuân thủ nguyên tắc kết nối thông suốt, bảo mật dữ liệu và dễ bảo trì dài hạn.</p>
+      </div>
+      <div class="subpage-grid-3">
+        <article class="subpage-card" data-spotlight data-reveal>
+          <h3>Kết nối dữ liệu tập trung</h3>
+          <p>Đồng bộ liên thông giữa website, ứng dụng di động và hệ thống quản trị nội bộ để loại bỏ dữ liệu phân mảnh.</p>
+          <ul class="subpage-list">
+            <li>Giao tiếp API chuẩn hóa và nhất quán.</li>
+            <li>Cập nhật trạng thái vận hành theo thời gian thực.</li>
+          </ul>
+        </article>
+        <article class="reveal-delay-80ms subpage-card" data-spotlight data-reveal>
+          <h3>AI ứng dụng có kiểm soát</h3>
+          <p>Triển khai RAG và quy trình AI gắn trực tiếp với kho tri thức doanh nghiệp, đảm bảo tính chính xác theo ngữ cảnh.</p>
+          <ul class="subpage-list">
+            <li>Phân quyền truy cập dữ liệu theo vai trò.</li>
+            <li>Giảm thao tác lặp lại trong marketing và vận hành.</li>
+          </ul>
+        </article>
+        <article class="reveal-delay-160ms subpage-card" data-spotlight data-reveal>
+          <h3>Hiệu năng &amp; Khả năng mở rộng</h3>
+          <p>Kiến trúc mô-đun giúp doanh nghiệp khởi đầu tinh gọn và nâng cấp từng phân hệ khi quy mô người dùng tăng lên.</p>
+          <ul class="subpage-list">
+            <li>Tối ưu giao diện trên máy tính lẫn di động.</li>
+            <li>Dễ dàng tích hợp thêm tính năng mới.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <span class="brand" role="img" aria-label="Vitech Digital"></span>
+          <p>Phát triển phần mềm, giải pháp dữ liệu và AI giúp doanh nghiệp tối ưu vận hành.</p>
+        </div>
+        <nav aria-labelledby="footer-links-title">
+          <h2 id="footer-links-title">Điều hướng &amp; Sản phẩm</h2>
+          <ul class="footer-links">
+            <li><a href="index.html">Trang chủ</a></li>
+            <li><a href="dich-vu.html">Dịch vụ</a></li>
+            <li><a href="san-pham.html">Sản phẩm</a></li>
+            <li><a href="cong-nghe.html">Công nghệ</a></li>
+            <li><a href="ve-chung-toi.html">Về chúng tôi</a></li>
+            <li><a href="lien-he.html">Liên hệ</a></li>
+            <li><a href="san-pham.html#kho-website">Kho Website</a></li>
+            <li><a href="san-pham.html#dexai">DEXAI</a></li>
+            <li><a href="san-pham.html#homimart">HomiMart</a></li>
+            <li><a href="san-pham.html#s-connect">S-Connect</a></li>
+          </ul>
+        </nav>
+        <div class="footer-company">
+          <h2>Thông tin công ty &amp; Liên hệ</h2>
+          <p class="footer-legal-name">CÔNG TY TNHH ĐẦU TƯ VÀ PHÁT TRIỂN CÔNG NGHỆ VITECH DIGITAL</p>
+          <dl class="footer-details">
+            <div class="footer-detail"><dt><img src="assets/img/location.svg" alt="" width="24" height="24" class="site-icon">Trụ sở Đà Nẵng</dt><dd>K107/1 Ngũ Hành Sơn, P. Ngũ Hành Sơn, TP. Đà Nẵng</dd></div>
+            <div class="footer-detail"><dt><img src="assets/img/location.svg" alt="" width="24" height="24" class="site-icon">Văn phòng TP. Hồ Chí Minh</dt><dd>81/15/7 Huỳnh Văn Nghệ, P. An Hội Tây, TP. Hồ Chí Minh</dd></div>
+            <div class="footer-detail"><dt><img src="assets/img/email.svg" alt="" width="24" height="24" class="site-icon">Email</dt><dd><a href="mailto:info@vitechdigital.vn">info@vitechdigital.vn</a></dd></div>
+            <div class="footer-detail"><dt><img src="assets/img/phone.svg" alt="" width="24" height="24" class="site-icon">Hotline</dt><dd><a href="tel:0888066442">0888.066.442</a></dd></div>
+            <div class="footer-detail"><dt><img src="assets/img/tax.svg" alt="" width="24" height="24" class="site-icon">Mã số thuế</dt><dd>0402044529</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p class="copyright">© 2026 Vitech Digital. All rights reserved.</p>
+      </div>
+    </div>
+  </footer>
+</div>
+</body>
+</html>

@@ -6,22 +6,186 @@
   const ctx = canvas.getContext('2d');
   const imageSize = Number(image.getAttribute('width'));
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isSubpage = document.body.classList.contains('subpage');
+  const isHeroGlobeOnly = document.body.dataset.globe === 'hero';
   // Scroll progress, horizontal position, vertical position, scale and axial tilt.
-  const stops = [
-    [0, 0, -4.5, 2.15, .37],
-    [.18, -2.7, -.25, 1.05, .16],
-    [.36, -2.2, .55, .91, .23],
-    [.64, 2.9, .45, 1.12, .58],
-    [.82, 1.55, .33, .95, .49],
-    [1, 0, .15, 1.12, .37]
-  ];
-  const nodes = [[-136, 23], [-76, -15], [-19, 30], [41, -22], [103, 18], [162, -8]];
+  const stops = isHeroGlobeOnly
+    ? [
+        [0, 0, -5.85, 2.54, .12],
+        [1, 0, -5.85, 2.54, .12]
+      ]
+    : isSubpage
+    ? [
+        [0, 2.2, -.35, 1.24, .22],
+        [.45, -2.2, .35, 1.16, .18],
+        [.85, 2.1, .25, 1.22, .38],
+        [1, 0, .15, 1.20, .28]
+      ]
+    : [
+        [0, 0, -5.78, 2.58, .12],
+        [.18, -2.7, -.25, 1.24, .16],
+        [.36, -2.2, .55, 1.08, .23],
+        [.64, 2.9, .45, 1.28, .58],
+        [.82, 1.55, .33, 1.12, .49],
+        [1, 0, .15, 1.26, .37]
+      ];
   const camera = 8;
   const tau = Math.PI * 2;
   const surface = createSurface(document.getElementById('earth-surface'));
-  let width, height, focal, lastTime, frameRequest;
-  let progress = 0, x = 0, y = -4.5, scale = 2.15, tilt = .37, spin = 0;
+  const hubs = [
+    [-2, 53],      // 0: UK / North Atlantic
+    [15, 58],      // 1: Scandinavia / Northern Europe
+    [32, 48],      // 2: Eastern Europe / Black Sea
+    [30, 29],      // 3: Cairo / NE Africa
+    [-12, 13],     // 4: West Africa
+    [22, 2],       // 5: Central Africa
+    [26, -26],     // 6: Southern Africa
+    [55, 25],      // 7: Dubai / Middle East
+    [78, 22],      // 8: India
+    [106, 11],     // 9: Vietnam / SE Asia
+    [139, 36],     // 10: Tokyo / East Asia
+    [149, -32],    // 11: Australia
+    [-46, -21],    // 12: Brazil / South America
+    [-68, -32],    // 13: Southern South America
+    [-75, 40],     // 14: US East Coast
+    [-116, 36],    // 15: US West Coast
+    [-38, 48],     // 16: North Atlantic Relay
+    [-156, 21]     // 17: Mid-Pacific / Hawaii
+  ];
+  const satellites = [
+    [-98, 19], [-55, 4], [12, 36], [42, -3], [67, 41],
+    [92, 34], [120, 31], [104, 1], [-28, -15], [-36, -8],
+    [15, -14], [48, -19], [-62, 52], [-18, 64], [68, -12],
+    [168, 12]
+  ];
+  // Balanced 360-degree mesh covering continents and major ocean corridors.
+  const networkEdges = [
+    [0, 2], [0, 12], [0, 13], [1, 4], [1, 13], [2, 2], [2, 3],
+    [3, 1], [3, 8], [4, 3], [4, 9], [5, 10], [6, 10], [6, 11], [6, 14],
+    [7, 3], [7, 4], [7, 14], [8, 4], [8, 5], [8, 14],
+    [9, 5], [9, 6], [9, 7], [10, 5], [10, 6], [10, 15],
+    [11, 7], [11, 11], [11, 15], [12, 1], [12, 8], [12, 9],
+    [13, 1], [13, 8], [14, 0], [14, 12], [15, 0],
+    [16, 12], [16, 13], [17, 15]
+  ];
+  const meshEdges = [
+    [0, 1], [0, 16], [0, 4], [1, 2], [1, 16],
+    [2, 3], [2, 7], [3, 5], [3, 7],
+    [4, 5], [4, 12], [4, 16], [5, 6], [5, 7],
+    [6, 12], [6, 13], [7, 8], [8, 9], [8, 10],
+    [9, 10], [9, 11], [10, 11], [10, 17], [11, 17],
+    [12, 13], [12, 14], [13, 15], [14, 15], [14, 16],
+    [15, 17], [16, 1]
+  ];
+  let networkArcSamples;
+  const segments = 40;
+  const arcPoints = new Float32Array((segments + 1) * 3);
+  let width, height, focal, scrollRange = 0, lastTime, frameRequest;
+  let progress = 0, x = stops[0][1], y = stops[0][2], scale = stops[0][3], tilt = stops[0][4], spin = 0;
   const start = performance.now();
+
+  function createGlowSprite(size, stopsList) {
+    const offscreen = document.createElement('canvas');
+    offscreen.width = size;
+    offscreen.height = size;
+    const octx = offscreen.getContext('2d');
+    const half = size / 2;
+    const grad = octx.createRadialGradient(half, half, 0, half, half, half);
+    for (const [offset, color] of stopsList) grad.addColorStop(offset, color);
+    octx.fillStyle = grad;
+    octx.fillRect(0, 0, size, size);
+    return offscreen;
+  }
+
+  function createStarburstSprite(size) {
+    const offscreen = document.createElement('canvas');
+    offscreen.width = size;
+    offscreen.height = size;
+    const octx = offscreen.getContext('2d');
+    const half = size / 2;
+    const grad = octx.createRadialGradient(half, half, 0, half, half, half);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(.16, 'rgba(186,230,253,.95)');
+    grad.addColorStop(.45, 'rgba(56,189,248,.42)');
+    grad.addColorStop(1, 'rgba(56,189,248,0)');
+    octx.fillStyle = grad;
+    octx.fillRect(0, 0, size, size);
+
+    // Subtle 4-point flare rays
+    octx.save();
+    octx.translate(half, half);
+    for (const angle of [0, Math.PI / 2]) {
+      octx.save();
+      octx.rotate(angle);
+      const rayGrad = octx.createLinearGradient(-half * .9, 0, half * .9, 0);
+      rayGrad.addColorStop(0, 'rgba(125,211,252,0)');
+      rayGrad.addColorStop(.5, 'rgba(255,255,255,.92)');
+      rayGrad.addColorStop(1, 'rgba(125,211,252,0)');
+      octx.fillStyle = rayGrad;
+      octx.beginPath();
+      octx.ellipse(0, 0, half * .9, size * .028, 0, 0, tau);
+      octx.fill();
+      octx.restore();
+    }
+    octx.restore();
+    return offscreen;
+  }
+
+  const atmosphereSprite = createGlowSprite(256, [
+    [0, 'rgba(14,165,233,0)'],
+    [.66, 'rgba(14,165,233,0)'],
+    [.76, 'rgba(56,189,248,.16)'],
+    [.81, 'rgba(125,211,252,.44)'],
+    [.87, 'rgba(56,189,248,.18)'],
+    [1, 'rgba(14,165,233,0)']
+  ]);
+  const starburstSprite = createStarburstSprite(64);
+  const cyanGlowSprite = createGlowSprite(48, [
+    [0, 'rgba(255,255,255,.98)'],
+    [.22, '#7dd3fc'],
+    [.58, 'rgba(56,189,248,.42)'],
+    [1, 'rgba(56,189,248,0)']
+  ]);
+  const orangeGlowSprite = createGlowSprite(48, [
+    [0, 'rgba(255,244,230,.98)'],
+    [.22, '#f97316'],
+    [.58, 'rgba(249,115,22,.36)'],
+    [1, 'rgba(249,115,22,0)']
+  ]);
+  const pulseHeadSprite = createGlowSprite(24, [
+    [0, '#ffffff'],
+    [.35, 'rgba(224,242,254,.95)'],
+    [.68, 'rgba(56,189,248,.48)'],
+    [1, 'rgba(56,189,248,0)']
+  ]);
+
+  const ambientCount = 26;
+  const ambientNodes = Array.from({length: ambientCount}, (_, i) => ({
+    bx: ((i * 0.61803398875) % 1) * 0.92 + 0.04,
+    by: ((i * 0.38196601125 + 0.13) % 1) * 0.92 + 0.04,
+    ampX: 20 + (i % 5) * 9,
+    ampY: 16 + (i % 4) * 8,
+    freqX: 0.16 + (i % 6) * 0.035,
+    freqY: 0.14 + (i % 5) * 0.04,
+    driftSpeed: 6 + (i % 4) * 2.5,
+    phase: i * 1.17,
+    size: 5 + (i % 5) * 1.8,
+    warm: i % 3 === 0,
+    sparkle: i % 5 === 0,
+    parallax: 0.05 + (i % 4) * 0.03
+  }));
+  const ambientX = new Float32Array(ambientCount);
+  const ambientY = new Float32Array(ambientCount);
+  const ambientAlpha = new Float32Array(ambientCount);
+
+  const toVector = ([longitude, latitude]) => {
+    const lat = latitude * Math.PI / 180;
+    const lon = (longitude + 232) * Math.PI / 180;
+    return [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)];
+  };
+
+  const hubVectors = hubs.map(toVector);
+  const satelliteVectors = satellites.map(toVector);
 
   function createSurface(layer) {
     const gl = layer.getContext('webgl', {alpha:true, premultipliedAlpha:false, antialias:true});
@@ -36,15 +200,20 @@
       uniform float radius;
       uniform float angle;
       uniform float tilt;
+      uniform float pitch;
       varying vec2 texCoord;
+      varying vec3 localPos;
       varying vec3 normal;
       varying vec3 surface;
       void main() {
         float c = cos(angle), s = sin(angle);
         vec3 p = vec3(c * position.x + s * position.z, position.y, c * position.z - s * position.x);
+        float cp = cos(pitch), sp = sin(pitch);
+        p = vec3(p.x, cp * p.y + sp * p.z, cp * p.z - sp * p.y);
         c = cos(tilt);
         s = sin(tilt);
         normal = vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z);
+        localPos = position;
         texCoord = uv;
         surface = center + normal * radius;
         float w = -surface.z;
@@ -52,18 +221,87 @@
       }
     `;
     const fragment = `
+      #ifdef GL_FRAGMENT_PRECISION_HIGH
+      precision highp float;
+      #else
       precision mediump float;
+      #endif
       uniform sampler2D map;
+      uniform float time;
       varying vec2 texCoord;
+      varying vec3 localPos;
       varying vec3 normal;
       varying vec3 surface;
       void main() {
+        vec3 p = normalize(localPos);
         vec3 n = normalize(normal);
+        vec3 viewDir = normalize(-surface);
         vec3 albedo = texture2D(map, texCoord).rgb;
-        float sun = max(dot(n, normalize(vec3(-.48, .82, .48))), 0.0);
-        float rim = pow(1.0 - clamp(dot(n, normalize(-surface)), 0.0, 1.0), 4.0);
-        vec3 color = albedo * (.27 + sun * .81);
-        color = mix(color, vec3(.21, .43, .68), rim * (.12 + .24 * sun));
+
+        float warmth = max(albedo.r, albedo.g) - albedo.b * 0.92;
+        float snow = smoothstep(0.32, 0.52, min(albedo.r, min(albedo.g, albedo.b)));
+        float isLand = max(smoothstep(-0.005, 0.045, warmth), snow);
+
+        float lat = asin(clamp(p.y, -0.9999, 0.9999));
+        float lon = atan(p.x, p.z + 0.00001);
+
+        // Lat/lon wireframe grid (12 deg spacing) + crisp intersection pins
+        float latCell = abs(fract(lat / 0.20943951 + 0.5) - 0.5);
+        float lonCell = abs(fract(lon / 0.20943951 + 0.5) - 0.5);
+        float lonScaled = lonCell * max(0.22, cos(lat));
+        float latLine = 1.0 - smoothstep(0.012, 0.036, latCell);
+        float lonLine = 1.0 - smoothstep(0.012, 0.036, lonScaled);
+        float gridLine = max(latLine, lonLine);
+        float gridPin = 1.0 - smoothstep(0.03, 0.085, length(vec2(lonScaled, latCell)));
+
+        // Crisp high-density dot-matrix on continents with interleaved bright nodes
+        float rows = 270.0;
+        float rowIdx = floor(lat * (rows / 3.14159265) + 0.5);
+        float cellLat = rowIdx * (3.14159265 / rows);
+        float cosLat = max(0.08, cos(cellLat));
+        float cols = max(12.0, floor(rows * 2.0 * cosLat + 0.5));
+        float colIdx = floor(lon * (cols / 6.28318530) + 0.5);
+        float cellLon = colIdx * (6.28318530 / cols);
+        float dLat = (lat - cellLat) * (rows / 3.14159265);
+        float dLonRaw = mod(lon - cellLon + 3.14159265, 6.28318530) - 3.14159265;
+        float dLon = dLonRaw * (cols / 6.28318530);
+        float dist = length(vec2(dLon, dLat));
+
+        float hash = fract(sin(rowIdx * 127.1 + colIdx * 311.7) * 43758.5453);
+        float checker = mod(abs(rowIdx + colIdx), 2.0);
+        float isBright = step(0.76, hash) * max(checker, step(0.92, hash));
+        float isBeacon = step(0.955, hash);
+        float dotRadius = mix(0.145, 0.21, isBright);
+        float dotMask = 1.0 - smoothstep(dotRadius - 0.06, dotRadius + 0.05, dist);
+        float beaconGlow = (1.0 - smoothstep(0.0, 0.42, dist)) * isBeacon * isLand;
+
+        float ndotv = clamp(dot(n, viewDir), 0.0, 1.0);
+        float topLit = smoothstep(-0.45, 0.85, n.y);
+        float sun = max(dot(n, normalize(vec3(0.0, 0.62, 0.78))), 0.0);
+        vec3 oceanBase = mix(vec3(0.007, 0.018, 0.054), vec3(0.022, 0.098, 0.26), 0.22 + 0.50 * sun + 0.18 * topLit);
+
+        float shimmer = 0.72 + 0.28 * sin(time * 2.2 + hash * 6.28318);
+        vec3 landDotColor = mix(vec3(0.20, 0.68, 0.98), vec3(0.86, 0.97, 1.0), isBright * 0.85);
+        float landDotAlpha = dotMask * (0.64 + 0.36 * sun + 0.28 * isBright) * mix(1.0, shimmer, isBeacon);
+        float oceanDotAlpha = dotMask * step(0.82, hash) * (0.16 + 0.14 * sun) * mix(0.85, shimmer, isBeacon);
+
+        // Faint coastline contour glow
+        float coast = isLand * (1.0 - isLand) * 4.0;
+
+        vec3 color = oceanBase;
+        color += vec3(0.12, 0.56, 0.95) * (gridLine * (0.15 + 0.11 * isLand) * (0.45 + 0.55 * topLit));
+        color += vec3(0.55, 0.90, 1.0) * (gridPin * (0.28 + 0.22 * sun));
+        color += vec3(0.18, 0.62, 0.96) * ((1.0 - isLand) * oceanDotAlpha);
+        color += vec3(0.10, 0.56, 0.94) * (coast * 0.22 * (0.4 + 0.6 * sun));
+        color += landDotColor * (isLand * landDotAlpha);
+        color += vec3(0.55, 0.92, 1.0) * (beaconGlow * 0.55 * shimmer);
+
+        float rim = pow(1.0 - ndotv, 3.2);
+        float sharpRim = pow(1.0 - ndotv, 9.5);
+        float horizonGlow = 0.35 + 0.65 * smoothstep(-0.25, 0.65, n.y);
+        color += vec3(0.09, 0.54, 0.96) * (rim * 1.04 * horizonGlow);
+        color += vec3(0.70, 0.94, 1.0) * (sharpRim * 1.35 * horizonGlow);
+
         gl_FragColor = vec4(color, 1.0);
       }
     `;
@@ -96,7 +334,7 @@
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
 
-    const uniforms = Object.fromEntries(['view', 'center', 'radius', 'angle', 'tilt'].map(name =>
+    const uniforms = Object.fromEntries(['view', 'center', 'radius', 'angle', 'tilt', 'pitch', 'time'].map(name =>
       [name, gl.getUniformLocation(program, name)]));
     const texture = new Image();
     let ready = false;
@@ -124,13 +362,15 @@
         layer.height = h;
         gl.viewport(0, 0, w, h);
       },
-      draw(x, y, radius, angle, tilt) {
+      draw(x, y, radius, angle, tilt, pitch, timeSeconds) {
         if (!ready) return false;
         gl.uniform2f(uniforms.view, width / (2 * focal), height / (2 * focal));
         gl.uniform3f(uniforms.center, x, y, -camera);
         gl.uniform1f(uniforms.radius, radius);
         gl.uniform1f(uniforms.angle, angle);
         gl.uniform1f(uniforms.tilt, tilt);
+        gl.uniform1f(uniforms.pitch, pitch);
+        gl.uniform1f(uniforms.time, timeSeconds);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.drawElements(gl.TRIANGLES, indices.length / asset.indexBytes, indexType, 0);
         layer.hidden = false;
@@ -143,7 +383,13 @@
     return a + (b - a) * t;
   }
 
+  function updateScrollRange() {
+    scrollRange = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+  }
+
+  let heroVisible = true;
   function queue() {
+    if (document.hidden || !heroVisible) return;
     if (frameRequest === undefined) frameRequest = requestAnimationFrame(draw);
   }
 
@@ -151,20 +397,24 @@
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     focal = height / (2 * Math.tan(Math.PI / 9));
-    const ratio = Math.min(devicePixelRatio, 2);
+    const ratio = Math.min(devicePixelRatio || 1, 1.5);
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     ctx?.setTransform(ratio, 0, 0, ratio, 0, 0);
     surface?.resize(canvas.width, canvas.height);
+    updateScrollRange();
     queue();
   }
 
   function draw(now) {
     frameRequest = undefined;
+    if (document.hidden || !heroVisible) {
+      lastTime = undefined;
+      return;
+    }
     const dt = Math.min(.05, (now - (lastTime ?? now)) / 1000);
     lastTime = now;
-    const range = document.documentElement.scrollHeight - innerHeight;
-    const target = range > 0 ? Math.max(0, Math.min(1, scrollY / range)) : 0;
+    const target = scrollRange > 0 ? Math.max(0, Math.min(1, scrollY / scrollRange)) : 0;
     progress = mix(progress, target, reducedMotion ? 1 : Math.min(1, dt * 4.5));
     const index = stops.findIndex((stop, i) => i && stop[0] >= progress);
     const [a, b] = [stops[index - 1], stops[index]];
@@ -175,18 +425,21 @@
     y = mix(y, mix(a[2], b[2], blend), ease);
     scale = mix(scale, mix(a[3], b[3], blend), ease);
     tilt = mix(tilt, mix(a[4], b[4], blend), ease);
-    if (!reducedMotion) spin = (spin + dt * .23) % tau;
+    if (!reducedMotion) spin = (spin + dt * .05) % tau;
 
-    const entry = reducedMotion ? 0 : -6.5 * Math.max(0, 1 - (now - start) / 1900) ** 3;
+    const entry = (reducedMotion || isSubpage || isHeroGlobeOnly) ? 0 : -6.5 * Math.max(0, 1 - (now - start) / 1900) ** 3;
     const viewY = y + entry;
     const radius = 1.95 * scale;
-    const rotation = 2.07 + spin + progress * tau;
-    image.hidden = surface?.draw(x, viewY, radius, rotation, tilt) ?? false;
+    const rotation = 2.24 + spin + (isHeroGlobeOnly ? 0 : progress * 1.1);
+    const pitch = isHeroGlobeOnly ? .28 : isSubpage ? .06 : .28 * Math.max(0, 1 - progress / .22);
+    const timeSeconds = reducedMotion ? 0 : now * .001;
+    image.hidden = surface?.draw(x, viewY, radius, rotation, tilt, pitch, timeSeconds) ?? false;
     if (!image.hidden) positionFallback(viewY, radius);
 
     if (ctx) {
       ctx.clearRect(0, 0, width, height);
-      drawOrbit(now / 1000, viewY, radius, rotation);
+      drawAmbientParticles(timeSeconds);
+      drawNetworkArcs(timeSeconds, viewY, radius, rotation, pitch);
     }
     if (!reducedMotion) queue();
   }
@@ -202,63 +455,304 @@
 
   }
 
-  function drawOrbit(time, viewY, radius, rotation) {
-    function project([px, py, pz]) {
-      const wx = x + radius * px, wy = viewY + radius * py, distance = camera - radius * pz;
-      const rayLength = wx * wx + wy * wy + distance * distance;
-      const along = x * wx + viewY * wy + camera * distance;
-      const centerLength = x * x + viewY * viewY + camera * camera;
-      if (along > 0 && along < rayLength && centerLength - along * along / rayLength < .985 * radius * radius) return null;
-      return [width / 2 + focal * wx / distance, height / 2 - focal * wy / distance];
-    }
-
-    function orbit(angle) {
-      const u = Math.cos(angle) * 1.19, v = Math.sin(angle) * 1.19;
-      const depth = v * Math.cos(.48);
-      return [u * Math.cos(.23) - depth * Math.sin(.23), u * Math.sin(.23) + depth * Math.cos(.23), v * Math.sin(.48)];
-    }
-
-    function glow(point, size, intensity) {
-      if (!point) return;
-      const [px, py] = point;
-      if (px < -size || px > width + size || py < -size || py > height + size) return;
-      const halo = ctx.createRadialGradient(px, py, 0, px, py, size);
-      halo.addColorStop(0, '#ffead3');
-      halo.addColorStop(.22, '#f97316');
-      halo.addColorStop(1, 'rgba(249,115,22,0)');
-      ctx.globalAlpha = intensity;
-      ctx.fillStyle = halo;
-      ctx.fillRect(px - size, py - size, size * 2, size * 2);
-    }
-
-    ctx.beginPath();
-    let connected = false;
-    for (let i = 0; i <= 180; i++) {
-      const point = project(orbit(tau * i / 180));
-      if (point) {
-        if (connected) ctx.lineTo(...point);
-        else ctx.moveTo(...point);
-      }
-      connected = Boolean(point);
-    }
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(249,115,22,.42)';
-    ctx.stroke();
-    glow(project(orbit(1.28 + (reducedMotion ? 0 : time * .52))), 8, .9);
-
-    nodes.forEach(([lon, lat], i) => {
-      const latitude = lat * Math.PI / 180, longitude = lon * Math.PI / 180 + rotation;
-      const pz = Math.cos(latitude) * Math.cos(longitude);
-      const nx = Math.cos(latitude) * Math.sin(longitude), ny = Math.sin(latitude);
-      const px = nx * Math.cos(tilt) - ny * Math.sin(tilt);
-      const py = nx * Math.sin(tilt) + ny * Math.cos(tilt);
-      if (camera * pz - x * px - viewY * py < radius) return;
-      glow(project([px, py, pz]), 7, reducedMotion ? .65 : .65 + .26 * Math.sin(time * 2 + i));
-    });
-    ctx.globalAlpha = 1;
+  function drawGlowSprite(sprite, px, py, size, intensity) {
+    if (intensity <= 0 || px < -size || px > width + size || py < -size || py > height + size) return;
+    ctx.globalAlpha = intensity;
+    ctx.drawImage(sprite, px - size, py - size, size * 2, size * 2);
   }
 
+  function drawAmbientParticles(time) {
+    if (!width || !height) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const scrollOffset = window.scrollY || 0;
+    const pad = 40;
+    const spanW = width + pad * 2;
+    const spanH = height + pad * 2;
+
+    for (let i = 0; i < ambientCount; i++) {
+      const node = ambientNodes[i];
+      const rawX = node.bx * width + Math.sin(time * node.freqX + node.phase) * node.ampX;
+      const rawY = node.by * height + Math.cos(time * node.freqY + node.phase * 1.3) * node.ampY
+        - time * node.driftSpeed - scrollOffset * node.parallax;
+      ambientX[i] = ((rawX + pad) % spanW + spanW) % spanW - pad;
+      ambientY[i] = ((rawY + pad) % spanH + spanH) % spanH - pad;
+      ambientAlpha[i] = reducedMotion
+        ? .48
+        : .26 + .52 * (.5 + .5 * Math.sin(time * 1.35 + node.phase));
+    }
+
+    ctx.lineWidth = .8;
+    const maxDist = 140;
+    const maxDistSq = maxDist * maxDist;
+    for (let i = 0; i < ambientCount; i++) {
+      const ax = ambientX[i], ay = ambientY[i];
+      for (let j = i + 1; j < ambientCount; j++) {
+        const dx = ambientX[j] - ax, dy = ambientY[j] - ay;
+        const distSq = dx * dx + dy * dy;
+        if (distSq > maxDistSq) continue;
+        const linkAlpha = (1 - Math.sqrt(distSq) / maxDist) * Math.min(ambientAlpha[i], ambientAlpha[j]) * .22;
+        if (linkAlpha <= .01) continue;
+        ctx.globalAlpha = linkAlpha;
+        ctx.strokeStyle = (ambientNodes[i].warm && ambientNodes[j].warm) ? '#fb923c' : '#7dd3fc';
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(ambientX[j], ambientY[j]);
+        ctx.stroke();
+      }
+    }
+
+    for (let i = 0; i < ambientCount; i++) {
+      const node = ambientNodes[i];
+      const sprite = node.warm ? orangeGlowSprite : (node.sparkle ? starburstSprite : cyanGlowSprite);
+      const size = node.sparkle ? node.size * 1.35 : node.size;
+      drawGlowSprite(sprite, ambientX[i], ambientY[i], size, ambientAlpha[i]);
+    }
+    ctx.restore();
+  }
+
+  function drawNetworkArcs(time, viewY, radius, rotation, pitch) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const halfW = width * .5, halfH = height * .5;
+    const square = camera * camera - radius * radius;
+    if (square > 0) {
+      const centerX = halfW + focal * camera * x / square;
+      const centerY = halfH - focal * camera * viewY / square;
+      const haloRadius = (focal * radius / Math.sqrt(square)) * 1.22;
+      drawGlowSprite(atmosphereSprite, centerX, centerY, haloRadius, .98);
+    }
+
+    const tiltCos = Math.cos(tilt), tiltSin = Math.sin(tilt);
+    const pitchCos = Math.cos(pitch), pitchSin = Math.sin(pitch);
+    const rotationCos = Math.cos(rotation), rotationSin = Math.sin(rotation);
+    const smoothDepth = depth => {
+      const amount = Math.max(0, Math.min(1, (depth - .02) / .32));
+      return amount * amount * (3 - 2 * amount);
+    };
+
+    if (!networkArcSamples) {
+      const arcPoint = (from, to, amount, lift, out, offset) => {
+        const dot = Math.max(-1, Math.min(1, from[0] * to[0] + from[1] * to[1] + from[2] * to[2]));
+        const arcAngle = Math.acos(dot);
+        const sine = Math.sin(arcAngle);
+        const a = sine < .0001 ? 1 - amount : Math.sin((1 - amount) * arcAngle) / sine;
+        const b = sine < .0001 ? amount : Math.sin(amount * arcAngle) / sine;
+        const px = from[0] * a + to[0] * b;
+        const py = from[1] * a + to[1] * b;
+        const pz = from[2] * a + to[2] * b;
+        const invNorm = 1 / Math.hypot(px, py, pz);
+        out[offset] = px * invNorm;
+        out[offset + 1] = py * invNorm;
+        out[offset + 2] = pz * invNorm;
+        out[offset + 3] = lift * Math.sin(Math.PI * amount);
+      };
+      const edges = [
+        ...networkEdges.map(([hubIndex, satelliteIndex]) => [hubVectors[hubIndex], satelliteVectors[satelliteIndex]]),
+        ...meshEdges.map(([fromIndex, toIndex]) => [hubVectors[fromIndex], hubVectors[toIndex]])
+      ];
+      networkArcSamples = edges.map(([from, to], edgeIndex) => {
+        const buf = new Float32Array((segments + 1) * 4);
+        const lift = .09 + (edgeIndex % 3) * .025;
+        for (let i = 0; i <= segments; i++) {
+          arcPoint(from, to, i / segments, lift, buf, i * 4);
+        }
+        return buf;
+      });
+    }
+
+    const tailLength = Math.round(segments * .28);
+    ctx.lineCap = 'round';
+
+    for (let edgeIndex = 0; edgeIndex < networkArcSamples.length; edgeIndex++) {
+      const sample = networkArcSamples[edgeIndex];
+      for (let i = 0; i <= segments; i++) {
+        const sIdx = i * 4, pIdx = i * 3;
+        const sx0 = sample[sIdx], sy0 = sample[sIdx + 1], sz0 = sample[sIdx + 2];
+        const radial = 1 + sample[sIdx + 3];
+        const nx = sx0 * rotationCos + sz0 * rotationSin;
+        const rz = sz0 * rotationCos - sx0 * rotationSin;
+        const ny = sy0 * pitchCos + rz * pitchSin;
+        const pz = rz * pitchCos - sy0 * pitchSin;
+        const px = nx * tiltCos - ny * tiltSin;
+        const py = nx * tiltSin + ny * tiltCos;
+        const depth = pz * radial;
+        const distance = camera - radius * depth;
+        arcPoints[pIdx] = halfW + focal * (x + radius * radial * px) / distance;
+        arcPoints[pIdx + 1] = halfH - focal * (viewY + radius * radial * py) / distance;
+        arcPoints[pIdx + 2] = depth;
+      }
+
+      let totalDepthAlpha = 0, visibleSegments = 0, drawing = false;
+      ctx.beginPath();
+      for (let i = 0; i < segments; i++) {
+        const aIdx = i * 3, bIdx = (i + 1) * 3;
+        const depthAlpha = (smoothDepth(arcPoints[aIdx + 2]) + smoothDepth(arcPoints[bIdx + 2])) * .5;
+        if (depthAlpha <= 0) {
+          drawing = false;
+          continue;
+        }
+        totalDepthAlpha += depthAlpha;
+        visibleSegments++;
+        if (!drawing) ctx.moveTo(arcPoints[aIdx], arcPoints[aIdx + 1]);
+        ctx.lineTo(arcPoints[bIdx], arcPoints[bIdx + 1]);
+        drawing = true;
+      }
+      if (visibleSegments) {
+        const depthAlpha = totalDepthAlpha / visibleSegments;
+        const baseWidth = 2.0 + (edgeIndex % 3) * .35;
+        ctx.globalAlpha = .16 * depthAlpha;
+        ctx.lineWidth = baseWidth * 2.3;
+        ctx.strokeStyle = '#0ea5e9';
+        ctx.stroke();
+        ctx.globalAlpha = .42 * depthAlpha;
+        ctx.lineWidth = baseWidth;
+        ctx.strokeStyle = 'rgba(56,189,248,.52)';
+        ctx.stroke();
+        ctx.globalAlpha = .82 * depthAlpha;
+        ctx.lineWidth = .95;
+        ctx.strokeStyle = 'rgba(186,230,253,.88)';
+        ctx.stroke();
+      }
+
+      const pulseCount = edgeIndex % 4 === 0 ? 2 : 3;
+      const phase = reducedMotion ? .5 : (time * (.14 + edgeIndex % 5 * .025) + edgeIndex * .137) % 1;
+      for (let pulseIndex = 0; pulseIndex < pulseCount; pulseIndex++) {
+        const p = (phase + pulseIndex / pulseCount) % 1;
+        const headIndex = Math.floor(p * segments);
+        const startIndex = Math.max(0, headIndex - tailLength);
+        const headOffset = headIndex * 3;
+        const headDepth = arcPoints[headOffset + 2];
+        if (headIndex <= startIndex || headDepth <= .02) continue;
+
+        const headAlpha = smoothDepth(headDepth);
+        const midIndex = Math.floor((startIndex + headIndex) * .5);
+
+        ctx.beginPath();
+        let tailDrawing = false;
+        for (let i = midIndex; i <= headIndex; i++) {
+          const pIdx = i * 3;
+          if (arcPoints[pIdx + 2] > .02) {
+            if (!tailDrawing) ctx.moveTo(arcPoints[pIdx], arcPoints[pIdx + 1]);
+            else ctx.lineTo(arcPoints[pIdx], arcPoints[pIdx + 1]);
+            tailDrawing = true;
+          } else {
+            tailDrawing = false;
+          }
+        }
+        ctx.globalAlpha = .26 * headAlpha;
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.stroke();
+
+        if (midIndex > startIndex) {
+          ctx.beginPath();
+          tailDrawing = false;
+          for (let i = startIndex; i <= midIndex; i++) {
+            const pIdx = i * 3;
+            if (arcPoints[pIdx + 2] > .02) {
+              if (!tailDrawing) ctx.moveTo(arcPoints[pIdx], arcPoints[pIdx + 1]);
+              else ctx.lineTo(arcPoints[pIdx], arcPoints[pIdx + 1]);
+              tailDrawing = true;
+            } else {
+              tailDrawing = false;
+            }
+          }
+          ctx.globalAlpha = .48 * headAlpha;
+          ctx.lineWidth = 1.9;
+          ctx.strokeStyle = '#38bdf8';
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        tailDrawing = false;
+        for (let i = midIndex; i <= headIndex; i++) {
+          const pIdx = i * 3;
+          if (arcPoints[pIdx + 2] > .02) {
+            if (!tailDrawing) ctx.moveTo(arcPoints[pIdx], arcPoints[pIdx + 1]);
+            else ctx.lineTo(arcPoints[pIdx], arcPoints[pIdx + 1]);
+            tailDrawing = true;
+          } else {
+            tailDrawing = false;
+          }
+        }
+        ctx.globalAlpha = .95 * headAlpha;
+        ctx.lineWidth = 2.1;
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.stroke();
+
+        drawGlowSprite(pulseHeadSprite, arcPoints[headOffset], arcPoints[headOffset + 1], 3.8, headAlpha);
+      }
+    }
+
+    for (let i = 0; i < hubVectors.length; i++) {
+      const [vx, vy, vz] = hubVectors[i];
+      const nx = vx * rotationCos + vz * rotationSin;
+      const rz = vz * rotationCos - vx * rotationSin;
+      const ny = vy * pitchCos + rz * pitchSin;
+      const depth = rz * pitchCos - vy * pitchSin;
+      const px = nx * tiltCos - ny * tiltSin;
+      const py = nx * tiltSin + ny * tiltCos;
+      const distance = camera - radius * depth;
+      const size = 11 + (i % 3);
+      drawGlowSprite(
+        starburstSprite,
+        halfW + focal * (x + radius * px) / distance,
+        halfH - focal * (viewY + radius * py) / distance,
+        size * 1.8,
+        smoothDepth(depth)
+      );
+    }
+    for (let i = 0; i < satelliteVectors.length; i++) {
+      const [vx, vy, vz] = satelliteVectors[i];
+      const nx = vx * rotationCos + vz * rotationSin;
+      const rz = vz * rotationCos - vx * rotationSin;
+      const ny = vy * pitchCos + rz * pitchSin;
+      const depth = rz * pitchCos - vy * pitchSin;
+      const px = nx * tiltCos - ny * tiltSin;
+      const py = nx * tiltSin + ny * tiltCos;
+      const distance = camera - radius * depth;
+      const size = 2.4 + (i % 4) * .55;
+      drawGlowSprite(
+        cyanGlowSprite,
+        halfW + focal * (x + radius * px) / distance,
+        halfH - focal * (viewY + radius * py) / distance,
+        size * 2,
+        smoothDepth(depth)
+      );
+    }
+    ctx.restore();
+  }
+
+  const stageEl = document.querySelector('.earth-stage');
+  if (isHeroGlobeOnly && stageEl && 'IntersectionObserver' in window) {
+    new IntersectionObserver(entries => {
+      heroVisible = entries[0]?.isIntersecting ?? true;
+      if (heroVisible) {
+        lastTime = undefined;
+        queue();
+      } else if (frameRequest !== undefined) {
+        cancelAnimationFrame(frameRequest);
+        frameRequest = undefined;
+      }
+    }).observe(stageEl);
+  }
   addEventListener('resize', resize);
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(updateScrollRange).observe(document.documentElement);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (frameRequest !== undefined) {
+        cancelAnimationFrame(frameRequest);
+        frameRequest = undefined;
+      }
+      lastTime = undefined;
+    } else {
+      lastTime = undefined;
+      queue();
+    }
+  });
   if (reducedMotion) addEventListener('scroll', queue, {passive:true});
   resize();
 })();
