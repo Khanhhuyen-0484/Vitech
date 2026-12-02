@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 272 66" preserveAspectRatio="none" fill="none">
+                  <defs><linearGradient id="dexai-chart-fill" x2="0" y2="1"><stop stop-color="#f97316" stop-opacity=".26"/><stop offset="1" stop-color="#f97316" stop-opacity="0"/></linearGradient></defs>
+                  <path d="M0 56 38 47 77 51 116 29 155 35 194 18 232 24 272 4V66H0Z" fill="url(#dexai-chart-fill)"/>
+                  <path d="M0 56 38 47 77 51 116 29 155 35 194 18 232 24 272 4" stroke="#ff9a55" stroke-width="2" vector-effect="non-scaling-stroke"/>
+                </svg>
